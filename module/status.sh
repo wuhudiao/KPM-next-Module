@@ -32,9 +32,9 @@ if [ ! -d "$MODDIR" ]; then
     exit 0
 fi
 
-active="Status: active 😊"
-inactive="Status: inactive 😕"
-info="info: kernel not patched yet ❌"
+active="状态：运行中 😊"
+inactive="状态：未运行 😕"
+info="提示：内核尚未修补 ❌"
 string="$inactive | $info"
 
 until [ "$(getprop sys.boot_completed)" = "1" ]; do
@@ -45,10 +45,7 @@ if [ -n "$(kpatch hello)" ]; then
     KPM_COUNT="$(kpatch kpm num 2>/dev/null || echo 0)"
     [ -z "$KPM_COUNT" ] && KPM_COUNT=0
 
-    REHOOK_MODE="$(kpatch rehook_status 2>/dev/null | awk '{print $NF}')"
-    [ -z "$REHOOK_MODE" ] && REHOOK_MODE="enabled"
-
-    string="$active | kpmodule: $KPM_COUNT 💉 | rehook: $REHOOK_MODE 🪝"
+    string="$active | KPM内核模块：$KPM_COUNT 💉"
 fi
 
 restore_prop_if_needed

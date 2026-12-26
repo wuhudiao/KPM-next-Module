@@ -1,9 +1,9 @@
 id=KPatch-Next
-name=KPatch-Next
+name=KPM模块
 version=v0.0.1
 versionCode=1
-author=rifsxd, KOWX712
-description=Standalone implementation of KPM support for Magisk/KernelSU
-updateJson=https://raw.githubusercontent.com/KernelSU-Next/KPatch-Next-Module/main/update.json
+author=rifsxd, KOWX712, 吊ʕ⊝ᴥ⊝ʔ
+description=为 Magisk / KernelSU 提供独立的内核补丁与 KPM 内核模块加载支持
+updateJson=https://raw.githubusercontent.com/wuhudiao/KPM-next-Module/main/update.json
 banner=banner.png
 webuiIcon=banner.png

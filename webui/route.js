@@ -22,14 +22,12 @@ function setupExitBtn() {
 // Page switcher
 function switchPage(pageId, title, navId = null) {
     document.getElementById('close-kpm-search-btn')?.click();
-    document.getElementById('close-app-search-btn')?.click();
     document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === pageId));
     document.querySelector('.title').textContent = title;
 
     // Icon
     document.getElementById('home-icon').style.display = (pageId === 'home-page' ? 'flex' : 'none');
     document.getElementById('kpm-icon').style.display = (pageId === 'kpm-page' ? 'flex' : 'none');
-    document.getElementById('exclude-icon').style.display = (pageId === 'exclude-page' ? 'flex' : 'none');
 
     // Bottom Bar
     const isPrimary = navId !== null;
@@ -63,19 +61,11 @@ function preparePatchUI(title, isUnpatch) {
 }
 
 function navigateToHome() {
-    switchPage('home-page', 'KPatch Next', 'home');
+    switchPage('home-page', 'KPM模块', 'home');
 }
 
 function navigateToKPM() {
     switchPage('kpm-page', getString('title_kpmodule'), 'KPM');
-}
-
-function navigateToExclude() {
-    switchPage('exclude-page', getString('title_exclude'), 'exclude');
-}
-
-function navigateToSettings() {
-    switchPage('settings-page', getString('title_settings'), 'settings');
 }
 
 function navigateToPatch() {
@@ -102,7 +92,7 @@ export function setupRoute() {
 
     document.querySelectorAll('.bottom-bar-item').forEach(item => {
         item.addEventListener('click', () => {
-            const routes = { home: navigateToHome, KPM: navigateToKPM, exclude: navigateToExclude, settings: navigateToSettings };
+            const routes = { home: navigateToHome, KPM: navigateToKPM };
             routes[item.id]?.();
         });
     });

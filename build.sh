@@ -51,6 +51,15 @@ VERSION_KPATCH_NEXT="${VERSION_KPATCH_NEXT:-latest}"
 VERSION_MAGISKBOOT=$(get_ver "magiskboot")
 VERSION_MAGISKBOOT="${VERSION_MAGISKBOOT:-latest}"
 
+# Use local prebuilt binaries when present (keeps the merged 0.14.0 fork binaries)
+if [[ -d prebuilt ]]; then
+    mkdir -p module/bin
+    for f in kpatch kptools kpimg magiskboot; do
+        [ -f "prebuilt/$f" ] && cp -f "prebuilt/$f" "module/bin/$f"
+    done
+    chmod +x module/bin/* 2>/dev/null || true
+fi
+
 # Fetch KPatch-Next binaries
 if [[ ! -f "module/bin/kpatch" || ! -f "module/bin/kpimg" || ! -f "module/bin/kptools" ]]; then
     download_assets "KernelSU-Next/KPatch-Next" "$VERSION_KPATCH_NEXT" "kpatch-android" "kpimg-linux" "kptools-android"

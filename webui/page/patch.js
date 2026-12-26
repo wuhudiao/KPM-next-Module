@@ -1,6 +1,5 @@
 import { exec, spawn, toast } from 'kernelsu-alt';
-import { modDir, escapeShell } from '../index.js';
-import { handleFileUpload, uploadFile } from './kpm.js';
+import { modDir, persistDir, escapeShell } from '../index.js';
 import { getString } from '../language.js';
 
 function uInt2String(ver) {
@@ -148,7 +147,6 @@ async function parseBootimg() {
                 }
             }
         }
-        renderKpmList();
     }
 }
 
@@ -201,133 +199,92 @@ async function extractAndParseBootimg() {
     }
 }
 
-function renderKpmList() {
-    const list = document.getElementById('kpm-embed-list');
-    list.innerHTML = '';
-
-    const createCard = (item, index, isNew) => {
-        const card = document.createElement('div');
-        card.className = 'card module-card';
-        card.innerHTML = `
-            <div class="module-card-header">
-                <div class="flex-header">
-                    <div class="module-card-title">${item.name}</div>
-                    ${isNew ? '' : '<div class="tag">' + getString('info_embedded') + '</div>'}
-                </div>
-                <div class="module-card-subtitle">${item.version}, ${getString('info_author', item.author || getString('msg_unknown'))}</div>
-                <div class="module-card-subtitle">${getString('info_args', item.args ? item.args : '(null)')}</div>
-            </div>
-            <div class="module-card-content">
-                <div class="module-card-text">${item.description || getString('info_no_description')}</div>
-            </div>
-            <md-divider></md-divider>
-            <div class="module-card-actions">
-                <md-filled-tonal-icon-button class="control">
-                    <md-icon><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z" /></svg></md-icon>
-                </md-filled-tonal-icon-button>
-                <md-filled-tonal-icon-button class="unload">
-                    <md-icon><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M280-120q-33 0-56.5-23.5T200-200v-520h-40v-80h200v-40h240v40h200v80h-40v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM360-280h80v-360h-80v360Zm160 0h80v-360h-80v360ZM280-720v520-520Z"/></svg></md-icon>
-                </md-filled-tonal-icon-button>
-            </div>
-        `;
-
-        card.querySelector('.control').onclick = () => openOptionDialog(item);
-        card.querySelector('.unload').onclick = () => {
-            if (isNew) {
-                newExtras.splice(index, 1);
-            } else {
-                existedExtras.splice(index, 1);
-            }
-            renderKpmList();
-        };
-
-        return card;
-    };
-
-    const appendCard = (item, idx, isNew) => {
-        const card = createCard(item, idx, isNew);
-        list.appendChild(card);
-    }
-
-    existedExtras.forEach((item, idx) => appendCard(item, idx, false));
-    newExtras.forEach((item, idx) => appendCard(item, idx, true));
+function addEmbeddedKpm(extra) {
+    newExtras.push(extra);
 }
 
-function openOptionDialog(item) {
-    const dialog = document.getElementById('kpm-option-dialog');
-    const eventSelect = document.getElementById('kpm-event-select');
-    const argsInput = document.getElementById('kpm-args-input');
-
-    eventSelect.value = item.event || 'pre-kernel-init';
-    argsInput.value = item.args || '';
-
-    const confirmBtn = dialog.querySelector('.confirm');
-    const newConfirm = confirmBtn.cloneNode(true);
-    confirmBtn.parentNode.replaceChild(newConfirm, confirmBtn);
-
-    newConfirm.onclick = () => {
-        item.event = eventSelect.value;
-        item.args = argsInput.value;
-        dialog.close();
-        renderKpmList();
-    };
-
-    const cancelBtn = dialog.querySelector('.cancel');
-    cancelBtn.onclick = () => dialog.close();
-
-    dialog.show();
-}
-
-async function embedKPM() {
-    const embedBtn = document.getElementById('embed');
-    const startBtn = document.getElementById('start');
-    handleFileUpload('.kpm', 'kpm-embed-list', async (file, onProgress, signal) => {
-        embedBtn.disabled = true;
-        startBtn.disabled = true;
-
-        // Generate random filename
-        const randName = Math.random().toString(36).substring(7) + '.kpm';
-        const tmpPath = `${modDir}/tmp/${randName}`;
-
-        try {
-            await uploadFile(file, tmpPath, onProgress, signal);
-        } catch (e) {
-            exec(`rm -f ${tmpPath}`);
-            throw e;
-        } finally {
-            embedBtn.disabled = false;
-            startBtn.disabled = false;
-        }
-
-        const result = await exec(`kptools -l -M "${randName}"`, {
-            cwd: `${modDir}/tmp`,
-            env: { PATH: `${modDir}/bin:$PATH` }
-        });
-
-        if (result.errno) {
-            toast(getString('msg_invalid_kpm_file'));
-            return;
-        }
-
-        const ini = parseIni(result.stdout);
-        if (ini.kpm) {
+async function loadPendingEmbeds() {
+    const ls = await exec(`ls -1 ${persistDir}/embed/*.kpm 2>/dev/null`);
+    if (ls.errno !== 0 || !ls.stdout.trim()) return;
+    for (const file of ls.stdout.trim().split('\n').filter(Boolean)) {
+        if (newExtras.some(extra => extra.path === file)) continue;
+        const res = await exec(`kptools -l -M ${escapeShell(file)}`, { env: { PATH: `${modDir}/bin` } });
+        if (res.errno !== 0) continue;
+        const ini = parseIni(res.stdout);
+        if (ini.kpm && ini.kpm.name) {
             newExtras.push({
                 type: 'KPM',
                 name: ini.kpm.name,
-                event: 'pre-kernel-init', // default
-                args: '',
                 version: ini.kpm.version,
                 license: ini.kpm.license,
                 author: ini.kpm.author,
                 description: ini.kpm.description,
-                fileName: randName,
+                event: 'pre-kernel-init',
+                args: '',
+                path: file,
                 isNew: true
             });
-            renderKpmList();
-        } else {
-            toast(getString('msg_could_not_parse_kpm'));
         }
+    }
+}
+
+async function removeEmbeddedKpm(name) {
+    const flashToDevice = document.getElementById('flash-to-device');
+    const env = { PATH: `${modDir}/bin:/data/adb/ksu/bin:/data/adb/magisk:$PATH` };
+
+    const extract = await exec(`busybox sh ${modDir}/patch/boot_extract.sh`, {
+        env: { ...env, ASH_STANDALONE: '1' }
     });
+    const match = extract.stdout.match(/BOOTIMAGE=(.*)/);
+    if (extract.errno !== 0 || !match) return { ok: false, msg: getString('msg_boot_extract_failed') };
+    const bootDev = match[1].trim();
+
+    await exec(`rm -rf ${modDir}/tmp && mkdir -p ${modDir}/tmp && cp ${modDir}/bin/kpimg ${modDir}/tmp/`);
+    const unpack = await exec(`magiskboot unpack "${bootDev}"`, { cwd: `${modDir}/tmp`, env });
+    if (unpack.errno !== 0) return { ok: false, msg: getString('msg_error', unpack.stderr || unpack.stdout) };
+
+    const list = await exec(`kptools -l -i kernel`, {
+        cwd: `${modDir}/tmp`,
+        env: { PATH: `${modDir}/bin:${modDir}/tmp:$PATH` }
+    });
+    if (list.errno !== 0) return { ok: false, msg: getString('msg_error', list.stderr || list.stdout) };
+
+    const ini = parseIni(list.stdout);
+    let extraNum = parseInt(ini.kernel?.extra_num);
+    if (isNaN(extraNum) && ini.extras) extraNum = parseInt(ini.extras.num);
+    const extras = [];
+    for (let i = 0; i < extraNum; i++) {
+        const extra = ini[`extra ${i}`];
+        if (extra) extras.push(extra);
+    }
+    const isTarget = (extra) => (extra.name || '') === name && (extra.type || '').toLowerCase() === 'kpm';
+    if (!extras.some(isTarget)) {
+        await exec(`rm -rf ${modDir}/tmp`);
+        return { ok: false, msg: getString('msg_embedded_not_found', name) };
+    }
+
+    const flash = flashToDevice.selected;
+    const args = ['sh', `${modDir}/patch/boot_patch.sh`, bootDev, flash ? 'true' : 'false'];
+    extras.filter(extra => !isTarget(extra)).forEach(extra => {
+        args.push('-E', extra.name);
+        if (extra.args) args.push('-A', extra.args);
+        if (extra.event) args.push('-V', extra.event);
+        if (extra.type) args.push('-T', extra.type.toLowerCase());
+    });
+
+    const proc = spawn('busybox', args, {
+        cwd: `${modDir}/tmp`,
+        env: { ...env, ASH_STANDALONE: '1' }
+    });
+    let output = '';
+    proc.stdout.on('data', (data) => output += data);
+    proc.stderr.on('data', (data) => output += data);
+    const code = await new Promise((resolve) => proc.on('exit', resolve));
+    await exec(`rm -rf ${modDir}/tmp`);
+    if (code !== 0) return { ok: false, msg: getString('msg_error', output) };
+
+    await exec(`kpatch kpm unload ${escapeShell(name)}`, { env: { PATH: `${modDir}/bin` } });
+    return { ok: true, flashed: flash };
 }
 
 function patch(type) {
@@ -355,8 +312,8 @@ function patch(type) {
 
         // New kpm
         newExtras.forEach(extra => {
-            args.push('-M', `${modDir}/tmp/${extra.fileName}`);
-            if (extra.args) args.push('-A', escapeShell(extra.args));
+            args.push('-M', extra.path);
+            if (extra.args) args.push('-A', extra.args);
             if (extra.event) args.push('-V', extra.event);
             args.push('-T', 'kpm');
         });
@@ -364,7 +321,7 @@ function patch(type) {
         // Embeded kpm
         existedExtras.forEach(extra => {
             args.push('-E', extra.name);
-            if (extra.args) args.push('-A', escapeShell(extra.args));
+            if (extra.args) args.push('-A', extra.args);
             if (extra.event) args.push('-V', extra.event);
             args.push('-T', 'kpm');
         });
@@ -395,7 +352,8 @@ function patch(type) {
             newExtras = [];
         }
         exec(`rm -rf ${modDir}/tmp`);
+        if (code === 0) exec(`rm -rf ${persistDir}/embed`);
     });
 }
 
-export { getKpimgInfo, extractAndParseBootimg, getInstalledVersion, patch, embedKPM }
+export { getKpimgInfo, extractAndParseBootimg, getInstalledVersion, patch, addEmbeddedKpm, removeEmbeddedKpm, loadPendingEmbeds }

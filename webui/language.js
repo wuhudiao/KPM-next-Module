@@ -1,19 +1,4 @@
-const rtlLang = [
-    'ar',  // Arabic
-    'fa',  // Persian
-    'he',  // Hebrew
-    'ur',  // Urdu
-    'ps',  // Pashto
-    'sd',  // Sindhi
-    'ku',  // Kurdish
-    'yi',  // Yiddish
-    'dv',  // Dhivehi
-];
-
 let translations = {};
-let baseTranslations = {};
-let availableLanguages = ['en'];
-let languageNames = {};
 
 /**
  * Get a formatted string based on the language key and optional arguments
@@ -23,7 +8,7 @@ let languageNames = {};
  * @returns {string} - The formatted translation
  */
 export function getString(id, ...args) {
-    let translation = translations[id] || (baseTranslations && baseTranslations[id]) || id;
+    let translation = translations[id] || id;
     if (args.length === 0) return translation;
 
     let argIndex = 0;
@@ -38,105 +23,21 @@ export function getString(id, ...args) {
     });
 }
 
-/**
- * Parse XML translation file into a JavaScript object
- * @param {string} xmlText - The XML content as string
- * @returns {Object} - Parsed translations
- */
 function parseTranslationsXML(xmlText) {
     const parser = new DOMParser();
     const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
     const strings = xmlDoc.getElementsByTagName('string');
-    const translations = {};
+    const result = {};
 
     for (let i = 0; i < strings.length; i++) {
         const string = strings[i];
         const name = string.getAttribute('name');
-        const value = string.textContent.replace(/\\n/g, '\n');
-        translations[name] = value;
+        result[name] = string.textContent.replace(/\\n/g, '\n');
     }
 
-    return translations;
+    return result;
 }
 
-/**
- * Detect user's default language
- * @returns {Promise<string>} - Detected language code
- */
-async function detectUserLanguage() {
-    const userLang = navigator.language || navigator.userLanguage;
-    const langCode = userLang.split('-')[0];
-
-    try {
-        // Fetch available languages
-        const availableResponse = await fetch('locales/languages.json');
-        const availableData = await availableResponse.json();
-        availableLanguages = Object.keys(availableData);
-        languageNames = availableData;
-
-        // Fetch preferred language
-        const prefered_language_code = localStorage.getItem('kp-next_language');
-
-        // Check if preferred language is valid
-        if (prefered_language_code !== 'default' && availableLanguages.includes(prefered_language_code)) {
-            return prefered_language_code;
-        } else if (availableLanguages.includes(userLang)) {
-            return userLang;
-        } else if (availableLanguages.includes(langCode)) {
-            return langCode;
-        } else {
-            localStorage.removeItem('kp-next_language');
-            return 'en';
-        }
-    } catch (error) {
-        console.error('Error detecting user language:', error);
-        return 'en';
-    }
-}
-
-/**
- * Load translations dynamically based on the selected language
- * @returns {Promise<void>}
- */
-export async function loadTranslations() {
-    try {
-        // load Englsih as base translations
-        const baseResponse = await fetch('./locales/strings/en.xml');
-        const baseXML = await baseResponse.text();
-        baseTranslations = parseTranslationsXML(baseXML);
-
-        // load user's language if available
-        const lang = await detectUserLanguage();
-        if (lang !== 'en') {
-            const response = await fetch(`locales/strings/${lang}.xml`);
-            const userXML = await response.text();
-            const userTranslations = parseTranslationsXML(userXML);
-            translations = { ...baseTranslations, ...userTranslations };
-        } else {
-            translations = baseTranslations;
-        }
-
-        // Support for rtl language
-        const isRTL = rtlLang.includes(lang.split('-')[0]);
-        const dir = isRTL ? 'rtl' : 'ltr';
-        document.documentElement.setAttribute('dir', dir);
-        document.querySelectorAll('[flip-icon-in-rtl="true"]').forEach(el => {
-            el.style.transform = dir === 'rtl' ? 'scaleX(-1)' : 'scaleX(1)';
-        });
-
-        // Generate language menu
-        await generateLanguageMenu();
-    } catch (error) {
-        console.error('Error loading translations:', error);
-        translations = baseTranslations;
-    }
-    applyTranslations();
-}
-
-/**
- * Apply translations to all elements with data-i18n attributes
- * @returns {void}
- */
 function applyTranslations() {
     document.querySelectorAll("[data-i18n]").forEach((el) => {
         const key = el.getAttribute("data-i18n");
@@ -153,57 +54,12 @@ function applyTranslations() {
     });
 }
 
-/**
- * Function to set a language
- * @param {string} language - Target langauge to set
- * @returns {void}
- */
-function setLanguage(language) {
-    localStorage.setItem('kp-next_language', language);
-    window.location.reload();
-}
-
-/**
- * Generate the language menu dynamically
- * Refer available-lang.json in ./locales for list of languages
- * @returns {Promise<void>}
- */
-async function generateLanguageMenu() {
-    const languageForm = document.getElementById('language-form');
-    languageForm.innerHTML = '';
-
-    const createOption = (lang, name) => {
-        const label = document.createElement('label');
-        label.className = 'language-option';
-        label.innerHTML = `
-            <md-radio name="language" value="${lang}"></md-radio>
-            <span>${name}</span>
-        `;
-
-        const radio = label.querySelector('md-radio');
-
-        const currentLang = localStorage.getItem('kp-next_language') || 'default';
-        if (currentLang === lang) {
-            radio.checked = true;
-            document.getElementById('current-language').textContent = name;
-        }
-
-        radio.addEventListener('change', () => {
-            if (radio.checked) setLanguage(lang);
-        });
-
-        languageForm.appendChild(label);
-    };
-
-    createOption('default', getString('label_system_default'));
-
-    const sortedLanguages = Object.entries(languageNames)
-        .map(([lang, name]) => ({ lang, name }))
-        .sort((a, b) => a.name.localeCompare(b.name));
-
-    sortedLanguages.forEach(({ lang, name }) => {
-        createOption(lang, name);
-    });
-
+export async function loadTranslations() {
+    try {
+        const response = await fetch('./locales/strings/zh-CN.xml');
+        translations = parseTranslationsXML(await response.text());
+    } catch (error) {
+        console.error('Error loading translations:', error);
+    }
     applyTranslations();
 }

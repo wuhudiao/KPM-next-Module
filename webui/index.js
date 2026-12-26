@@ -4,7 +4,6 @@ import { setupRoute } from './route.js';
 import { getString, loadTranslations } from './language.js';
 import * as patchModule from './page/patch.js';
 import * as kpmModule from './page/kpm.js';
-import * as excludeModule from './page/exclude.js';
 
 export const modDir = '/data/adb/modules/KPatch-Next';
 export const persistDir = '/data/adb/kp-next';
@@ -20,7 +19,6 @@ async function updateStatus() {
     if (version) {
         versionText.textContent = version;
         kpmModule.refreshKpmList();
-        initRehook();
         installedOnly.forEach(el => el.removeAttribute('hidden'));
     } else {
         installedOnly.forEach(el => el.setAttribute('hidden', ''));
@@ -54,55 +52,6 @@ async function reboot(reason = "") {
     exec(`/system/bin/svc power reboot ${reason} || /system/bin/reboot ${reason}`);
 }
 
-async function initRehook() {
-    const rehook = document.getElementById('rehook');
-    const rehookRipple = rehook.querySelector('md-ripple');
-    const rehookSwitch = rehook.querySelector('md-switch');
-    const isEnabled = await updateRehookStatus();
-    if (isEnabled === null) {
-        rehookRipple.disabled = true;
-        rehookSwitch.disabled = true;
-        return;
-    }
-    rehookSwitch.addEventListener('change', () => {
-        setRehookMode(rehookSwitch.selected);
-    });
-}
-
-async function updateRehookStatus() {
-    const rehook = document.getElementById('rehook');
-    const rehookSwitch = rehook.querySelector('md-switch');
-
-    let isEnabled = null;
-
-    const result = await exec(`kpatch rehook_status`, { env: { PATH: `${modDir}/bin` } });
-    if (result.errno === 0) {
-        const mode = result.stdout.split(':')[1].trim();
-        if (mode === 'enabled') {
-            isEnabled = true;
-        } else if (mode === 'disabled') {
-            isEnabled = false;
-        }
-        rehookSwitch.selected = isEnabled;
-    }
-
-    return isEnabled;
-}
-
-function setRehookMode(isEnable) {
-    const mode = isEnable ? "enable" : "disable";
-    exec(`
-        kpatch rehook ${mode} && echo ${mode} > ${persistDir}/rehook && sh "${modDir}/status.sh"`,
-        { env: { PATH: `${modDir}/bin:$PATH` } }
-    ).then((result) => {
-        if (result.errno !== 0) {
-            toast(getString('msg_error', result.stderr));
-            return;
-        }
-        updateRehookStatus();
-    })
-}
-
 function getMaxChunkSize() {
     exec('getconf ARG_MAX').then((result) => {
         try {
@@ -130,19 +79,10 @@ export function linkRedirect(link) {
 
 document.addEventListener('DOMContentLoaded', async () => {
     document.querySelectorAll('[unresolved]').forEach(el => el.removeAttribute('unresolved'));
-    const splash = document.getElementById('splash');
-    if (splash) setTimeout(() => splash.querySelector('.splash-icon').classList.add('show'), 20);
 
     setupRoute();
 
-    // language
-    const language = document.getElementById('language');
-    const languageDialog = document.getElementById('language-dialog');
-    language.onclick = () => languageDialog.show();
-    languageDialog.querySelector('.cancel').onclick = () => languageDialog.close();
-
     // patch/unpatch
-    document.getElementById('embed').onclick = patchModule.embedKPM;
     document.getElementById('start').onclick = () => {
         document.querySelector('.trailing-btn').style.display = 'none';
         patchModule.patch("patch");
@@ -167,16 +107,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     getMaxChunkSize();
 
     await loadTranslations();
-    await Promise.all([updateStatus(), initInfo()]);
+    await Promise.all([updateStatus(), initInfo(), patchModule.loadPendingEmbeds()]);
 
-    excludeModule.initExcludePage();
     kpmModule.initKPMPage();
-
-    // splash screen
-    if (splash) {
-        setTimeout(() => splash.classList.add('exit'), 50);
-        setTimeout(() => splash.remove(), 400);
-    }
 });
 
 // Overwrite default dialog animation
