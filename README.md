@@ -11,8 +11,7 @@
 - [KernelSU-Next/KPatch-Next-Module](https://github.com/KernelSU-Next/KPatch-Next-Module) — 原始模块脚本与 WebUI
 - [bmax121/APatch](https://github.com/bmax121/APatch) — boot_patch / boot_extract / util_functions 脚本
 - [topjohnwu/Magisk](https://github.com/topjohnwu/Magisk) — magiskboot 二进制
-- [OhMyKeymint / BL](https://github.com/wuhudiao/BL) — WebUI 界面风格参考
-- rifsxd、KOWX712、吊ʕ⊝ᴥ⊝ʔ — KPatch-Next 与模块维护
+- rifsxd、KOWX712 — KPatch-Next 与模块维护
 
 ## License
 
